@@ -15,34 +15,32 @@ END_MARKER = "<!-- RADAR_SCOUT_TOPICS_END -->"
 
 
 def _build_flow_diagram() -> str:
-    return """```mermaid
-flowchart TD
-    subgraph Fontes["🌐 Fontes Multiformato"]
-        RSS["📰 Feeds RSS / Atom"]
-        YT["🎙️ YouTube via yt-dlp (sem baixar mídia)"]
-    end
-
-    subgraph Scout["🧭 src/scout.py — scan_topics()"]
-        FMT["🏷️ Formato: notícia, podcast, entrevista, palestra, declaração"]
-        AXIS["🎯 4 Eixos: Ciência · Tecnologia · Neurociência · Adaptação Humana à IA"]
-        DEDUP["🔁 Filtro e Deduplicação (_term_matches + radar_seen.json)"]
-    end
-
-    subgraph Saidas["📦 Artefatos em temp/"]
-        TOPICS["📄 temp/radar_topics.json (ranqueado)"]
-        CAND["🎬 temp/radar_candidates.json"]
-    end
-
-    RSS --> FMT
-    YT --> FMT
-    FMT --> AXIS --> DEDUP
-    DEDUP --> TOPICS
-    DEDUP --> CAND
-
-    style Fontes fill:#2b2d42,color:#fff,stroke:#d4af37,stroke-width:2px
-    style Scout fill:#1b4332,color:#fff,stroke:#d4af37,stroke-width:2px
-    style Saidas fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px
-```"""
+    return (
+        "```mermaid\n"
+        "flowchart TD\n"
+        '    subgraph Fontes["🌐 Fontes Multiformato"]\n'
+        '        RSS["📰 Feeds RSS / Atom"]\n'
+        '        YT["🎙️ YouTube via yt-dlp (sem baixar mídia)"]\n'
+        "    end\n\n"
+        '    subgraph Scout["🧭 src/scout.py — scan_topics()"]\n'
+        '        FMT["🏷️ Formato: notícia, podcast, entrevista, palestra, declaração"]\n'
+        '        AXIS["🎯 4 Eixos: Ciência · Tecnologia · Neurociência · Adaptação Humana à IA"]\n'
+        '        DEDUP["🔁 Filtro e Deduplicação (_term_matches + radar_seen.json)"]\n'
+        "    end\n\n"
+        '    subgraph Saidas["📦 Artefatos em temp/"]\n'
+        '        TOPICS["📄 temp/radar_topics.json (ranqueado)"]\n'
+        '        CAND["🎬 temp/radar_candidates.json"]\n'
+        "    end\n\n"
+        "    RSS --> FMT\n"
+        "    YT --> FMT\n"
+        "    FMT --> AXIS --> DEDUP\n"
+        "    DEDUP --> TOPICS\n"
+        "    DEDUP --> CAND\n\n"
+        "    style Fontes fill:#2b2d42,color:#fff,stroke:#d4af37,stroke-width:2px\n"
+        "    style Scout fill:#1b4332,color:#fff,stroke:#d4af37,stroke-width:2px\n"
+        "    style Saidas fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px\n"
+        "```"
+    )
 
 
 def _build_section_block(doc_name: str, updated_at_iso: str) -> str:
@@ -50,30 +48,42 @@ def _build_section_block(doc_name: str, updated_at_iso: str) -> str:
         f"## 🧭 Monitoramento de Assuntos e Eixos Temáticos (`src/scout.py`)\n\n"
         f"> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `{updated_at_iso}`\n\n"
     )
-    diagram = _build_flow_diagram()
+
+    if doc_name == "architecture.md":
+        diagram = _build_flow_diagram()
+        return f"{START_MARKER}\n{header}{diagram}\n{END_MARKER}"
 
     if doc_name == "operations.md":
         matrix = (
-            "\n\n### 📊 Mapa Rápido de Eixos, Formatos e Saídas\n\n"
+            "### 📊 Mapa Rápido de Eixos, Formatos e Saídas\n\n"
             "| Dimensão | Cobertura no `src/scout.py` |\n"
             "| :--- | :--- |\n"
             "| **Eixos Temáticos** | Ciência · Tecnologia · Neurociência · Adaptação Humana à IA |\n"
             "| **Formatos** | Notícias, Podcasts, Entrevistas, Palestras e Declarações |\n"
             "| **Saídas (`temp/`)** | `radar_topics.json` · `radar_candidates.json` · `radar_seen.json` |\n"
         )
-        return f"{START_MARKER}\n{header}{diagram}{matrix}\n{END_MARKER}"
+        return f"{START_MARKER}\n{header}{matrix}\n{END_MARKER}"
 
-    return f"{START_MARKER}\n{header}{diagram}\n{END_MARKER}"
+    summary = (
+        "- **Eixos Temáticos:** Ciência, Tecnologia, Neurociência e Adaptação Humana à Inteligência Artificial.\n"
+        "- **Formatos:** Notícias (RSS/Atom), Podcasts, Entrevistas, Palestras e Declarações (via `yt-dlp`, sem baixar mídia).\n"
+        "- **Saídas (`temp/`):** `radar_topics.json`, `radar_candidates.json` e `radar_seen.json`.\n"
+    )
+    return f"{START_MARKER}\n{header}{summary}\n{END_MARKER}"
 
 
 def _upsert_marked_block(content: str, block: str) -> str:
     if START_MARKER in content and END_MARKER in content:
         start_idx = content.index(START_MARKER)
         end_idx = content.index(END_MARKER) + len(END_MARKER)
-        return content[:start_idx] + block + content[end_idx:]
+        before = content[:start_idx].rstrip("\r\n")
+        after = content[end_idx:].lstrip("\r\n")
+        prefix = f"{before}\n\n" if before else ""
+        suffix = f"\n\n{after}" if after else "\n"
+        return f"{prefix}{block}{suffix}"
 
-    separator = "\n\n---\n\n" if not content.endswith("\n") else "\n---\n\n"
-    return f"{content}{separator}{block}\n"
+    clean_end = content.rstrip("\r\n")
+    return f"{clean_end}\n\n---\n\n{block}\n"
 
 
 def update_documentation(root_dir: Path = ROOT_DIR) -> list[Path]:
