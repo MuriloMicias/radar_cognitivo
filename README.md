@@ -17,8 +17,8 @@ Agente automatizado em Python para coleta, transcrição, curadoria temática, e
 - [Arquitetura do Repositório](#arquitetura-do-repositório)
 - [Segurança e Boas Práticas](#segurança-e-boas-práticas)
 - [Documentação Complementar](#documentação-complementar)
+- [Monitoramento de Assuntos e Eixos Temáticos](#monitoramento-de-assuntos-e-eixos-temáticos)
 - [Guia Rápido de Uso](#guia-rápido-de-uso)
-
 
 ---
 
@@ -69,18 +69,6 @@ Agente automatizado em Python para coleta, transcrição, curadoria temática, e
 | [`docs/aliases.md`](docs/aliases.md) | Atalhos de terminal configurados para produtividade no WSL 2 |
 | [`docs/branding.md`](docs/branding.md) | Diretrizes editoriais, paleta de cores e posicionamento do canal |
 
-## Guia Rápido de Uso
-
-### 1. Preparação do Ambiente
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt
-
-
-
 ---
 
 <!-- RADAR_SCOUT_TOPICS_START -->
@@ -117,3 +105,14 @@ flowchart TD
     style Saidas fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px
 ```
 <!-- RADAR_SCOUT_TOPICS_END -->
+
+## Guia Rápido de Uso
+
+### 1. Preparação do Ambiente
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+```
