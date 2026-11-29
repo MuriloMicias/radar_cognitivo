@@ -17,25 +17,15 @@ Agente automatizado em Python para coleta, transcrição, curadoria temática, e
 - [Arquitetura do Repositório](#arquitetura-do-repositório)
 - [Segurança e Boas Práticas](#segurança-e-boas-práticas)
 - [Documentação Complementar](#documentação-complementar)
-- [Monitoramento de Assuntos e Eixos Temáticos](#monitoramento-de-assuntos-e-eixos-temáticos)
 - [Guia Rápido de Uso](#guia-rápido-de-uso)
+
 
 ---
 
 ## Pipeline de Execução
 
 | Etapa | Módulo | Ferramenta / API | Entrada | Saída |
-| :
-
---- | :
-
---- | :
-
---- | :
-
---- | :
-
---- |
+| :--- | :--- | :--- | :--- | :--- |
 | **1. Coleta** | `src/downloader.py` | `yt-dlp` | URL / ID do episódio | Áudio/vídeo bruto em `temp/` |
 | **2. Transcrição** | `src/transcriber.py` | `faster-whisper` | Mídia bruta | Transcrição com timestamps em `temp/` |
 | **3. Curadoria** | `src/curator.py` | Gemini API | Transcrição | JSON de trechos (`*_cuts.json`) em `temp/` |
@@ -47,13 +37,7 @@ Agente automatizado em Python para coleta, transcrição, curadoria temática, e
 ## Arquitetura do Repositório
 
 | Caminho | Tipo | Responsabilidade |
-| :
-
---- | :
-
---- | :
-
---- |
+| :--- | :--- | :--- |
 | `main.py` | Orquestrador | Executa o pipeline completo ou parcial via CLI |
 | `config.json` | Configuração | Parâmetros de modelo, formato de vídeo e regras de curadoria |
 | `requirements.txt` | Dependências | Pacotes Python necessários para o ambiente `.venv` |
@@ -67,13 +51,7 @@ Agente automatizado em Python para coleta, transcrição, curadoria temática, e
 ## Segurança e Boas Práticas
 
 | Artefato | Status no Git | Proteção Aplicada |
-| :
-
---- | :
-
---- | :
-
---- |
+| :--- | :--- | :--- |
 | `.env` | Ignorado (`.gitignore`) | Armazena chaves locais (`GEMINI_API_KEY`) com permissão `600` |
 | `client_secret.json` | Ignorado (`.gitignore`) | Credencial OAuth 2.0 do projeto GCP com permissão `600` |
 | `token.json` | Ignorado (`.gitignore`) | Token de sessão do canal gerado localmente com permissão `600` |
@@ -85,19 +63,11 @@ Agente automatizado em Python para coleta, transcrição, curadoria temática, e
 ## Documentação Complementar
 
 | Documento | Descrição |
-| :
-
---- | :
-
---- |
+| :--- | :--- |
 | [`docs/architecture.md`](docs/architecture.md) | Fluxo detalhado entre módulos e decisões técnicas |
 | [`docs/operations.md`](docs/operations.md) | Procedimentos de execução, quotas e manutenção do pipeline |
 | [`docs/aliases.md`](docs/aliases.md) | Atalhos de terminal configurados para produtividade no WSL 2 |
 | [`docs/branding.md`](docs/branding.md) | Diretrizes editoriais, paleta de cores e posicionamento do canal |
-
----
-
-
 
 ## Guia Rápido de Uso
 
@@ -108,14 +78,13 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
-```
 
 ---
 
 <!-- RADAR_SCOUT_TOPICS_START -->
 ## 🧭 Monitoramento de Assuntos e Eixos Temáticos (`src/scout.py`)
 
-> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:59 UTC`
+> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 22:03 UTC`
 
 - **Eixos Temáticos:** Ciência, Tecnologia, Neurociência e Adaptação Humana à Inteligência Artificial.
 - **Formatos:** Notícias (RSS/Atom), Podcasts, Entrevistas, Palestras e Declarações (via `yt-dlp`, sem baixar mídia).

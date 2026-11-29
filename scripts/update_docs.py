@@ -14,10 +14,10 @@ from src.monitor import format_duration, get_resource_snapshot, track_step
 START_MARKER = "<!-- RADAR_SCOUT_TOPICS_START -->"
 END_MARKER = "<!-- RADAR_SCOUT_TOPICS_END -->"
 
-# Remove qualquer bloco antigo (mesmo colado após '---' ou no meio do documento)
+# Remove apenas blocos completos delimitados pelos marcadores (nunca atravessa fora deles)
 BLOCK_RE = re.compile(
-    r"(?:\r?\n)?---[ \t]*<!-- RADAR_SCOUT_TOPICS_START -->.*?<!-- RADAR_SCOUT_TOPICS_END -->"
-    r"|<!-- RADAR_SCOUT_TOPICS_START -->.*?<!-- RADAR_SCOUT_TOPICS_END -->",
+    r"(?:\r?\n)?---[ \t]*<!-- RADAR_SCOUT_TOPICS_START -->(?:(?!<!-- RADAR_SCOUT_TOPICS_START -->).)*?<!-- RADAR_SCOUT_TOPICS_END -->"
+    r"|<!-- RADAR_SCOUT_TOPICS_START -->(?:(?!<!-- RADAR_SCOUT_TOPICS_START -->).)*?<!-- RADAR_SCOUT_TOPICS_END -->",
     re.DOTALL,
 )
 
@@ -89,12 +89,11 @@ def _ensure_closed_mermaid_before_end(text: str) -> str:
 
 
 def _upsert_marked_block(content: str, block: str) -> str:
-    # Apaga qualquer bloco antigo onde quer que ele esteja no arquivo
+    # Remove apenas blocos marcados anteriores sem alterar o restante do documento
     cleaned = BLOCK_RE.sub("", content)
-    # Só separa '---' quando estiver colado no fim de um bloco de código ou regra de estilo
-    cleaned = re.sub(r"(```[^\r\n]*|stroke-width:2px)---", r"\1\n\n---", cleaned)
+    # Corrige exclusivamente o caso de 'stroke-width:2px---' colado na mesma linha
+    cleaned = re.sub(r"(stroke-width:2px)---", r"\1\n\n---", cleaned)
     cleaned = cleaned.rstrip()
-    # Remove separador '---' solto no final antes de validar o fechamento do mermaid e anexar o bloco
     cleaned = re.sub(r"(?:\r?\n)+---\s*$", "", cleaned).rstrip()
     cleaned = _ensure_closed_mermaid_before_end(cleaned)
 
