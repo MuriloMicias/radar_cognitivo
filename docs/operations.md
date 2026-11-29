@@ -1,18 +1,33 @@
 # Guia Operacional — Radar Cognitivo
 
-## Pré-requisitos
+![Operação](https://img.shields.io/badge/Operação-Runbook_CLI-2E7D32?style=for-the-badge)
+![Ambiente](https://img.shields.io/badge/WSL_2-Ubuntu_Python_3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Visibilidade](https://img.shields.io/badge/Padrão_Upload-unlisted-D4AF37?style=for-the-badge&labelColor=1F2421)
 
-- Ambiente virtual Python (`.venv`) no WSL 2 com `ffmpeg`, `ffprobe` e `yt-dlp` instalados.
-- Variável `GEMINI_API_KEY` (ou `GOOGLE_API_KEY`) configurada no `.env`.
-- Credenciais OAuth Desktop (`client_secret.json`) e `token.json` locais (ignoradas pelo Git).
+Manual de operação diária, execução do pipeline, gestão de cotas de API, controle de memória no WSL 2 e resolução de falhas do agente **Radar Cognitivo** (`@radarcognitivo.evolution_lab`).
 
-## Fluxo de execução
+---
 
-1. **Descoberta sem gasto de cota:** `python3 main.py --scout-only`
-2. **Curadoria e renderização local sem publicar:** `python3 main.py --url "<URL>" --skip-publish --cleanup-raw-video`
-3. **Revisão e publicação seletiva:** inspecione os `.mp4` em `output/` e execute `python3 src/publish_select.py`.
+## Sumário
 
-## Cota (HTTP 429) e testes
+- [Fluxo Operacional Recomendado](#fluxo-operacional-recomendado)
+- [Checklist Pré-Execução](#checklist-pré-execução)
+- [Comandos de Rotina](#comandos-de-rotina)
+- [Gestão de Cotas e Memória (WSL 2)](#gestão-de-cotas-e-memória-wsl-2)
+- [Troubleshooting Rápido](#troubleshooting-rápido)
+- [Navegação da Documentação](#navegação-da-documentação)
 
-- Em erro `HTTP 429` de cota esgotada, `src/curator.py` interrompe imediatamente sem novas tentativas.
-- Valide o pipeline antes de commits com: `python3 -m unittest -v scripts/tests/test_pipeline_modules.py`
+---
+
+## Fluxo Operacional Recomendado
+
+```mermaid
+flowchart LR
+    A["1. Ativar .venv<br/>e validar testes"] --> B["2. Processar episodio<br/>(--skip-publish)"]
+    B --> C["3. Revisar cortes<br/>em output/ e *_cuts.json"]
+    C --> D["4. Publicar aprovados<br/>(unlisted via publish_select.py)"]
+    D --> E["5. Revisar no YouTube Studio<br/>e agendar/publicar"]
+
+    style A fill:#2b2d42,color:#fff,stroke:#d4af37,stroke-width:2px
+    style D fill:#1b4332,color:#fff,stroke:#d4af37,stroke-width:2px
+    style E fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px
