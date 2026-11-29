@@ -62,7 +62,7 @@ flowchart TD
 <!-- RADAR_SCOUT_TOPICS_START -->
 ## 🧭 Monitoramento de Assuntos e Eixos Temáticos (`src/scout.py`)
 
-> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:41 UTC`
+> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:48 UTC`
 
 ```mermaid
 flowchart TD

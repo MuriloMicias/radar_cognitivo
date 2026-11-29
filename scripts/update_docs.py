@@ -14,8 +14,8 @@ from src.monitor import format_duration, get_resource_snapshot, track_step
 START_MARKER = "<!-- RADAR_SCOUT_TOPICS_START -->"
 END_MARKER = "<!-- RADAR_SCOUT_TOPICS_END -->"
 
-# Remove qualquer bloco antigo mesmo que tenha ficado colado após "---" ou fim de linha
-STALE_BLOCK_RE = re.compile(
+# Remove qualquer bloco antigo (mesmo colado após '---' ou no meio do documento)
+BLOCK_RE = re.compile(
     r"(?:\r?\n)?---[ \t]*<!-- RADAR_SCOUT_TOPICS_START -->.*?<!-- RADAR_SCOUT_TOPICS_END -->"
     r"|<!-- RADAR_SCOUT_TOPICS_START -->.*?<!-- RADAR_SCOUT_TOPICS_END -->",
     re.DOTALL,
@@ -47,7 +47,7 @@ def _build_flow_diagram() -> str:
         "    style Fontes fill:#2b2d42,color:#fff,stroke:#d4af37,stroke-width:2px\n"
         "    style Scout fill:#1b4332,color:#fff,stroke:#d4af37,stroke-width:2px\n"
         "    style Saidas fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px\n"
-        "```\n"
+        "```"
     )
 
 
@@ -58,7 +58,7 @@ def _build_section_block(doc_name: str, updated_at_iso: str) -> str:
     )
 
     if doc_name == "architecture.md":
-        body = _build_flow_diagram().rstrip("\r\n")
+        body = _build_flow_diagram()
     elif doc_name == "operations.md":
         body = (
             "### 📊 Mapa Rápido de Eixos, Formatos e Saídas\n\n"
@@ -79,8 +79,9 @@ def _build_section_block(doc_name: str, updated_at_iso: str) -> str:
 
 
 def _upsert_marked_block(content: str, block: str) -> str:
-    cleaned = STALE_BLOCK_RE.sub("", content)
-    # Garante que '---' nunca fique colado no fim de outra linha
+    # Apaga qualquer bloco antigo onde quer que ele esteja no arquivo
+    cleaned = BLOCK_RE.sub("", content)
+    # Garante que '---' nunca fique grudado no fim de outra linha (ex: stroke-width:2px---)
     cleaned = re.sub(r"([^\r\n])---", r"\1\n\n---", cleaned)
     cleaned = cleaned.rstrip()
     # Remove separador '---' solto no final antes de anexar o novo bloco
