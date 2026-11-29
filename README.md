@@ -115,7 +115,7 @@ pip install -r requirements.txt
 <!-- RADAR_SCOUT_TOPICS_START -->
 ## 🧭 Monitoramento de Assuntos e Eixos Temáticos (`src/scout.py`)
 
-> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:48 UTC`
+> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:54 UTC`
 
 - **Eixos Temáticos:** Ciência, Tecnologia, Neurociência e Adaptação Humana à Inteligência Artificial.
 - **Formatos:** Notícias (RSS/Atom), Podcasts, Entrevistas, Palestras e Declarações (via `yt-dlp`, sem baixar mídia).

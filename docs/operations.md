@@ -32,12 +32,14 @@ flowchart LR
     style D fill:#1b4332,color:#fff,stroke:#d4af37,stroke-width:2px
     style E fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px
 
+```
+
 ---
 
 <!-- RADAR_SCOUT_TOPICS_START -->
 ## 🧭 Monitoramento de Assuntos e Eixos Temáticos (`src/scout.py`)
 
-> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:48 UTC`
+> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:54 UTC`
 
 ### 📊 Mapa Rápido de Eixos, Formatos e Saídas
 

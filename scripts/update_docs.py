@@ -78,14 +78,25 @@ def _build_section_block(doc_name: str, updated_at_iso: str) -> str:
     return f"{START_MARKER}\n{header}{body}\n{END_MARKER}"
 
 
+def _ensure_closed_mermaid_before_end(text: str) -> str:
+    open_idx = text.rfind("```mermaid")
+    if open_idx == -1:
+        return text
+    close_idx = text.rfind("\n```", open_idx)
+    if close_idx == -1:
+        return text.rstrip("\r\n") + "\n\n```"
+    return text
+
+
 def _upsert_marked_block(content: str, block: str) -> str:
     # Apaga qualquer bloco antigo onde quer que ele esteja no arquivo
     cleaned = BLOCK_RE.sub("", content)
-    # Garante que '---' nunca fique grudado no fim de outra linha (ex: stroke-width:2px---)
+    # Garante que '---' nunca fique colado no fim de outra linha (ex: stroke-width:2px---)
     cleaned = re.sub(r"([^\r\n])---", r"\1\n\n---", cleaned)
     cleaned = cleaned.rstrip()
-    # Remove separador '---' solto no final antes de anexar o novo bloco
+    # Remove separador '---' solto no final antes de validar o fechamento do mermaid e anexar o bloco
     cleaned = re.sub(r"(?:\r?\n)+---\s*$", "", cleaned).rstrip()
+    cleaned = _ensure_closed_mermaid_before_end(cleaned)
 
     if not cleaned:
         return f"{block}\n"
