@@ -31,3 +31,49 @@ flowchart LR
     style A fill:#2b2d42,color:#fff,stroke:#d4af37,stroke-width:2px
     style D fill:#1b4332,color:#fff,stroke:#d4af37,stroke-width:2px
     style E fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px
+
+---
+
+<!-- RADAR_SCOUT_TOPICS_START -->
+## 🧭 Monitoramento de Assuntos e Eixos Temáticos (`src/scout.py`)
+
+> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:17 UTC`
+
+```mermaid
+flowchart TD
+    subgraph Fontes["🌐 Fontes Multiformato"]
+        RSS["📰 Feeds RSS / Atom"]
+        YT["🎙️ YouTube via yt-dlp (sem baixar mídia)"]
+    end
+
+    subgraph Scout["🧭 src/scout.py — scan_topics()"]
+        FMT["🏷️ Formato: notícia, podcast, entrevista, palestra, declaração"]
+        AXIS["🎯 4 Eixos: Ciência · Tecnologia · Neurociência · Adaptação Humana à IA"]
+        DEDUP["🔁 Filtro e Deduplicação (_term_matches + radar_seen.json)"]
+    end
+
+    subgraph Saidas["📦 Artefatos em temp/"]
+        TOPICS["📄 temp/radar_topics.json (ranqueado)"]
+        CAND["🎬 temp/radar_candidates.json"]
+    end
+
+    RSS --> FMT
+    YT --> FMT
+    FMT --> AXIS --> DEDUP
+    DEDUP --> TOPICS
+    DEDUP --> CAND
+
+    style Fontes fill:#2b2d42,color:#fff,stroke:#d4af37,stroke-width:2px
+    style Scout fill:#1b4332,color:#fff,stroke:#d4af37,stroke-width:2px
+    style Saidas fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px
+```
+
+### 📊 Mapa Rápido de Eixos, Formatos e Saídas
+
+| Dimensão | Cobertura no `src/scout.py` |
+| :--- | :--- |
+| **Eixos Temáticos** | Ciência · Tecnologia · Neurociência · Adaptação Humana à IA |
+| **Formatos** | Notícias, Podcasts, Entrevistas, Palestras e Declarações |
+| **Saídas (`temp/`)** | `radar_topics.json` · `radar_candidates.json` · `radar_seen.json` |
+
+<!-- RADAR_SCOUT_TOPICS_END -->
