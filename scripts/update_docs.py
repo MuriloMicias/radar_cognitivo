@@ -91,8 +91,8 @@ def _ensure_closed_mermaid_before_end(text: str) -> str:
 def _upsert_marked_block(content: str, block: str) -> str:
     # Apaga qualquer bloco antigo onde quer que ele esteja no arquivo
     cleaned = BLOCK_RE.sub("", content)
-    # Garante que '---' nunca fique colado no fim de outra linha (ex: stroke-width:2px---)
-    cleaned = re.sub(r"([^\r\n])---", r"\1\n\n---", cleaned)
+    # Só separa '---' quando estiver colado no fim de um bloco de código ou regra de estilo
+    cleaned = re.sub(r"(```[^\r\n]*|stroke-width:2px)---", r"\1\n\n---", cleaned)
     cleaned = cleaned.rstrip()
     # Remove separador '---' solto no final antes de validar o fechamento do mermaid e anexar o bloco
     cleaned = re.sub(r"(?:\r?\n)+---\s*$", "", cleaned).rstrip()
