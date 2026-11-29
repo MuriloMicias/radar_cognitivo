@@ -1,0 +1,33 @@
+# Ambiente virtual e Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Segredos, chaves e credenciais OAuth / API
+.env
+.env.*
+!.env.example
+client_secret.json
+client_secret*.json
+token.json
+credentials.json
+
+# Arquivos gerados, cache e mídia local
+temp/
+output/
+*.mp4
+*.mp3
+*.wav
+*.ass
+
+# Logs e arquivos temporários do sistema / IDE
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
