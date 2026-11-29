@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -12,6 +13,13 @@ from src.monitor import format_duration, get_resource_snapshot, track_step
 
 START_MARKER = "<!-- RADAR_SCOUT_TOPICS_START -->"
 END_MARKER = "<!-- RADAR_SCOUT_TOPICS_END -->"
+
+# Remove qualquer bloco antigo mesmo que tenha ficado colado após "---" ou fim de linha
+STALE_BLOCK_RE = re.compile(
+    r"(?:\r?\n)?---[ \t]*<!-- RADAR_SCOUT_TOPICS_START -->.*?<!-- RADAR_SCOUT_TOPICS_END -->"
+    r"|<!-- RADAR_SCOUT_TOPICS_START -->.*?<!-- RADAR_SCOUT_TOPICS_END -->",
+    re.DOTALL,
+)
 
 
 def _build_flow_diagram() -> str:
@@ -39,7 +47,7 @@ def _build_flow_diagram() -> str:
         "    style Fontes fill:#2b2d42,color:#fff,stroke:#d4af37,stroke-width:2px\n"
         "    style Scout fill:#1b4332,color:#fff,stroke:#d4af37,stroke-width:2px\n"
         "    style Saidas fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px\n"
-        "```"
+        "```\n"
     )
 
 
@@ -50,40 +58,37 @@ def _build_section_block(doc_name: str, updated_at_iso: str) -> str:
     )
 
     if doc_name == "architecture.md":
-        diagram = _build_flow_diagram()
-        return f"{START_MARKER}\n{header}{diagram}\n{END_MARKER}"
-
-    if doc_name == "operations.md":
-        matrix = (
+        body = _build_flow_diagram().rstrip("\r\n")
+    elif doc_name == "operations.md":
+        body = (
             "### 📊 Mapa Rápido de Eixos, Formatos e Saídas\n\n"
             "| Dimensão | Cobertura no `src/scout.py` |\n"
             "| :--- | :--- |\n"
             "| **Eixos Temáticos** | Ciência · Tecnologia · Neurociência · Adaptação Humana à IA |\n"
             "| **Formatos** | Notícias, Podcasts, Entrevistas, Palestras e Declarações |\n"
-            "| **Saídas (`temp/`)** | `radar_topics.json` · `radar_candidates.json` · `radar_seen.json` |\n"
+            "| **Saídas (`temp/`)** | `radar_topics.json` · `radar_candidates.json` · `radar_seen.json` |"
         )
-        return f"{START_MARKER}\n{header}{matrix}\n{END_MARKER}"
+    else:
+        body = (
+            "- **Eixos Temáticos:** Ciência, Tecnologia, Neurociência e Adaptação Humana à Inteligência Artificial.\n"
+            "- **Formatos:** Notícias (RSS/Atom), Podcasts, Entrevistas, Palestras e Declarações (via `yt-dlp`, sem baixar mídia).\n"
+            "- **Saídas (`temp/`):** `radar_topics.json`, `radar_candidates.json` e `radar_seen.json`."
+        )
 
-    summary = (
-        "- **Eixos Temáticos:** Ciência, Tecnologia, Neurociência e Adaptação Humana à Inteligência Artificial.\n"
-        "- **Formatos:** Notícias (RSS/Atom), Podcasts, Entrevistas, Palestras e Declarações (via `yt-dlp`, sem baixar mídia).\n"
-        "- **Saídas (`temp/`):** `radar_topics.json`, `radar_candidates.json` e `radar_seen.json`.\n"
-    )
-    return f"{START_MARKER}\n{header}{summary}\n{END_MARKER}"
+    return f"{START_MARKER}\n{header}{body}\n{END_MARKER}"
 
 
 def _upsert_marked_block(content: str, block: str) -> str:
-    if START_MARKER in content and END_MARKER in content:
-        start_idx = content.index(START_MARKER)
-        end_idx = content.index(END_MARKER) + len(END_MARKER)
-        before = content[:start_idx].rstrip("\r\n")
-        after = content[end_idx:].lstrip("\r\n")
-        prefix = f"{before}\n\n" if before else ""
-        suffix = f"\n\n{after}" if after else "\n"
-        return f"{prefix}{block}{suffix}"
+    cleaned = STALE_BLOCK_RE.sub("", content)
+    # Garante que '---' nunca fique colado no fim de outra linha
+    cleaned = re.sub(r"([^\r\n])---", r"\1\n\n---", cleaned)
+    cleaned = cleaned.rstrip()
+    # Remove separador '---' solto no final antes de anexar o novo bloco
+    cleaned = re.sub(r"(?:\r?\n)+---\s*$", "", cleaned).rstrip()
 
-    clean_end = content.rstrip("\r\n")
-    return f"{clean_end}\n\n---\n\n{block}\n"
+    if not cleaned:
+        return f"{block}\n"
+    return f"{cleaned}\n\n---\n\n{block}\n"
 
 
 def update_documentation(root_dir: Path = ROOT_DIR) -> list[Path]:

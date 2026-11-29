@@ -37,7 +37,7 @@ flowchart LR
 <!-- RADAR_SCOUT_TOPICS_START -->
 ## 🧭 Monitoramento de Assuntos e Eixos Temáticos (`src/scout.py`)
 
-> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:39 UTC`
+> **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) · Atualizado em `2026-11-29 21:41 UTC`
 
 ### 📊 Mapa Rápido de Eixos, Formatos e Saídas
 
@@ -46,5 +46,4 @@ flowchart LR
 | **Eixos Temáticos** | Ciência · Tecnologia · Neurociência · Adaptação Humana à IA |
 | **Formatos** | Notícias, Podcasts, Entrevistas, Palestras e Declarações |
 | **Saídas (`temp/`)** | `radar_topics.json` · `radar_candidates.json` · `radar_seen.json` |
-
 <!-- RADAR_SCOUT_TOPICS_END -->
