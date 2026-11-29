@@ -1,23 +1,58 @@
-# Arquitetura do Pipeline — Radar Cognitivo
+# Arquitetura e Fluxo de Trabalho — Radar Cognitivo
 
-O **Radar Cognitivo** (`@radarcognitivo.evolution_lab`) utiliza um pipeline modular em Python 3.12 no WSL 2 para descobrir episódios longos, transcrever áudios, selecionar trechos temáticos sobre ciência, tecnologia, neurociência e adaptação humana à IA, renderizar vídeos verticais (9:16) e publicar sob demanda no YouTube.
+![Arquitetura](https://img.shields.io/badge/Arquitetura-Pipeline_Modular-3776AB?style=for-the-badge)
+![Runtime](https://img.shields.io/badge/Ambiente-WSL_2_Ubuntu_3.9GB-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)
+![Formato](https://img.shields.io/badge/Saída-Shorts_9%3A16-2E7D32?style=for-the-badge)
 
-## Estrutura de diretórios
+Este documento detalha a estrutura interna, o fluxo de dados e as decisões técnicas do agente **Radar Cognitivo** (`@radarcognitivo.evolution_lab`).
 
-- `main.py`: ponto de entrada CLI que coordena descoberta, transcrição, curadoria, edição, limpeza opcional e publicação.
-- `src/`:
-  - `scout.py`: busca candidatos via `yt-dlp` (`--flat-playlist`), filtra duração e deduplica usando `temp/radar_seen.json`.
-  - `downloader.py`: baixa áudio (`.mp3`) ou vídeo (`.mp4`) para `temp/`.
-  - `transcriber.py`: divide o áudio em blocos, transcreve com `faster-whisper` e salva `temp/<stem>_transcript.json`.
-  - `curator.py`: envia a transcrição para a API Gemini via REST, normaliza durações, remove a palavra 'cortes' e grava `temp/<stem>_cuts.json`.
-  - `editor.py`: gera legendas/gancho em `.ass` e renderiza `<stem>_corte_XX.mp4` em `1080x1920` (9:16) via `ffmpeg`.
-  - `publisher.py`: envia os vídeos pela YouTube Data API v3 e registra o histórico em `temp/published_log.json`.
-  - `publish_select.py`: interface interativa para selecionar e publicar vídeos renderizados em `output/`.
-  - `monitor.py`: registra duração das etapas e telemetria de RAM do processo, RAM livre no WSL e `Load1m`.
-- `scripts/tests/`: suíte de testes automatizados (`test_pipeline_modules.py`).
-- `assets/branding/`: identidade visual do canal (`logo_radar_cognitivo.jpg` e `bunner_youtube_radar_cognitivo.jpeg`).
-- `docs/`: documentação técnica e operacional do projeto.
+---
 
-## Contrato de dados (`*_cuts.json`)
+## Sumário
 
-Campos padronizados por trecho: `start`, `end`, `duration`, `title`, `hook`, `description`, `tags` e `reason` (com compatibilidade de leitura para chaves legadas `inicio`, `fim`, `gancho`, `titulo` e `descricao`).
+- [Diagrama de Fluxo do Pipeline](#diagrama-de-fluxo-do-pipeline)
+- [Mapa de Componentes e Responsabilidades](#mapa-de-componentes-e-responsabilidades)
+- [Fluxo de Artefatos e Cache (`temp/` vs `output/`)](#fluxo-de-artefatos-e-cache-temp-vs-output)
+- [Decisões Técnicas e Restrições de Ambiente](#decisões-técnicas-e-restrições-de-ambiente)
+- [Navegação da Documentação](#navegação-da-documentação)
+
+---
+
+## Diagrama de Fluxo do Pipeline
+
+```mermaid
+flowchart TD
+    A["Entrada: URL ou ID do Episodio"] --> B["main.py - Orquestrador CLI"]
+
+    subgraph S1 ["1. Coleta"]
+        B --> C["src/downloader.py (yt-dlp)"]
+        C --> D[("temp/{ID}.mp4 - Midia Bruta")]
+    end
+
+    subgraph S2 ["2. Transcricao"]
+        D --> E["src/transcriber.py (faster-whisper int8)"]
+        E --> F[("temp/{ID}_transcript.json")]
+    end
+
+    subgraph S3 ["3. Curadoria Tematica"]
+        F --> G["src/curator.py (Gemini API)"]
+        G --> H[("temp/{ID}_cuts.json")]
+    end
+
+    subgraph S4 ["4. Edicao Vertical 9:16"]
+        D --> I["src/editor.py (ffmpeg)"]
+        H --> I
+        I --> J[("output/{ID}_corte_XX.mp4")]
+    end
+
+    subgraph S5 ["5. Publicacao Controlada"]
+        J --> K{"Modo de Envio"}
+        K -->|Automatico| L["src/publisher.py (YouTube API v3)"]
+        K -->|Seletivo| M["src/publish_select.py (Por Indice)"]
+        L --> N["YouTube Studio - Visibilidade: unlisted"]
+        M --> N
+    end
+
+    style A fill:#2b2d42,color:#fff,stroke:#d4af37,stroke-width:2px
+    style B fill:#1b4332,color:#fff,stroke:#d4af37,stroke-width:2px
+    style N fill:#2d6a4f,color:#fff,stroke:#d4af37,stroke-width:2px
