@@ -1,0 +1,58 @@
+# Radar Cognitivo
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![YouTube](https://img.shields.io/badge/YouTube-Data_API_v3-FF0000?style=for-the-badge&logo=youtube&logoColor=white)
+![Gemini](https://img.shields.io/badge/Curadoria-Gemini_API-4285F4?style=for-the-badge&logo=google&logoColor=white)
+![Status](https://img.shields.io/badge/Versão-v0.1.0-2E7D32?style=for-the-badge)
+
+Agente automatizado em Python para coleta, transcrição, curadoria temática, edição vertical (`9:16`) e publicação no YouTube — dedicado a **ciência, tecnologia, neurociência e adaptação humana à inteligência artificial**.
+
+> **Canal oficial:** [Radar Cognitivo (`@radarcognitivo.evolution_lab`)](https://www.youtube.com/@radarcognitivo.evolution_lab)
+
+---
+
+## Sumário
+
+- [Pipeline de Execução](#pipeline-de-execução)
+- [Arquitetura do Repositório](#arquitetura-do-repositório)
+- [Guia Rápido de Uso](#guia-rápido-de-uso)
+- [Segurança e Boas Práticas](#segurança-e-boas-práticas)
+- [Documentação Complementar](#documentação-complementar)
+
+---
+
+## Pipeline de Execução
+
+| Etapa | Módulo | Ferramenta / API | Entrada | Saída |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Coleta** | `src/downloader.py` | `yt-dlp` | URL / ID do episódio | Áudio/vídeo bruto em `temp/` |
+| **2. Transcrição** | `src/transcriber.py` | `faster-whisper` | Mídia bruta | Transcrição com timestamps em `temp/` |
+| **3. Curadoria** | `src/curator.py` | Gemini API | Transcrição | JSON de trechos (`*_cuts.json`) em `temp/` |
+| **4. Edição (`9:16`)** | `src/editor.py` | `ffmpeg` | Vídeo + `*_cuts.json` | Shorts verticais `.mp4` em `output/` |
+| **5. Publicação** | `src/publisher.py` / `src/publish_select.py` | YouTube Data API v3 (OAuth 2.0) | Vídeos de `output/` | Upload (`unlisted` por padrão) + log em `temp/` |
+
+---
+
+## Arquitetura do Repositório
+
+| Caminho | Tipo | Responsabilidade |
+| :--- | :--- | :--- |
+| `main.py` | Orquestrador | Executa o pipeline completo ou parcial via CLI |
+| `config.json` | Configuração | Parâmetros de modelo, formato de vídeo e regras de curadoria |
+| `requirements.txt` | Dependências | Pacotes Python necessários para o ambiente `.venv` |
+| `src/` | Código-fonte | Módulos isolados de download, transcrição, curadoria, edição e publicação |
+| `scripts/tests/` | Testes | Suíte `unittest` cobrindo módulos do pipeline e regras de segurança |
+| `docs/` | Documentação | Guias de arquitetura, operação, aliases e identidade visual |
+| `assets/branding/` | Identidade Visual | Avatar e banner do canal (paleta cinza, verde e dourado) |
+
+---
+
+## Guia Rápido de Uso
+
+### 1. Preparação do Ambiente
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
