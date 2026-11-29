@@ -15,9 +15,10 @@ Agente automatizado em Python para coleta, transcrição, curadoria temática, e
 
 - [Pipeline de Execução](#pipeline-de-execução)
 - [Arquitetura do Repositório](#arquitetura-do-repositório)
-- [Guia Rápido de Uso](#guia-rápido-de-uso)
 - [Segurança e Boas Práticas](#segurança-e-boas-práticas)
 - [Documentação Complementar](#documentação-complementar)
+- [Guia Rápido de Uso](#guia-rápido-de-uso)
+
 
 ---
 
@@ -47,6 +48,27 @@ Agente automatizado em Python para coleta, transcrição, curadoria temática, e
 
 ---
 
+## Segurança e Boas Práticas
+
+| Artefato | Status no Git | Proteção Aplicada |
+| :--- | :--- | :--- |
+| `.env` | Ignorado (`.gitignore`) | Armazena chaves locais (`GEMINI_API_KEY`) com permissão `600` |
+| `client_secret.json` | Ignorado (`.gitignore`) | Credencial OAuth 2.0 do projeto GCP com permissão `600` |
+| `token.json` | Ignorado (`.gitignore`) | Token de sessão do canal gerado localmente com permissão `600` |
+| `temp/` e `output/` | Ignorado (`.gitignore`) | Arquivos temporários, caches JSON, logs e vídeos renderizados |
+| `.venv/` | Ignorado (`.gitignore`) | Ambiente virtual Python local |
+
+---
+
+## Documentação Complementar
+
+| Documento | Descrição |
+| :--- | :--- |
+| [`docs/architecture.md`](docs/architecture.md) | Fluxo detalhado entre módulos e decisões técnicas |
+| [`docs/operations.md`](docs/operations.md) | Procedimentos de execução, quotas e manutenção do pipeline |
+| [`docs/aliases.md`](docs/aliases.md) | Atalhos de terminal configurados para produtividade no WSL 2 |
+| [`docs/branding.md`](docs/branding.md) | Diretrizes editoriais, paleta de cores e posicionamento do canal |
+
 ## Guia Rápido de Uso
 
 ### 1. Preparação do Ambiente
@@ -56,3 +78,5 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
+
+
