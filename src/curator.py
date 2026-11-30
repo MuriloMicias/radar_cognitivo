@@ -8,104 +8,102 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from src.monitor import format_duration, get_resource_snapshot, track_step
+from src.monitor import track_step
 
 DEFAULT_TOPIC_FOCUS = (
-    "interação entre inteligência artificial e a humanidade "
-    "(neurociência, impacto humano, consciência, ética, autonomia, cultura e adaptação humana)"
+    "ciência, tecnologia, neurociência e adaptação humana à inteligência artificial"
 )
 
-_ORIG_GETADDRINFO = socket.getaddrinfo
-_IPV4_PATCHED = False
+FORBIDDEN_WORDS = ("genial", "insano", "épico", "epico", "revolucionário", "revolucionario")
 
 
-def _enable_ipv4_first() -> None:
-    """Prioriza endereços IPv4 no WSL para evitar atrasos em rotas IPv6."""
-    global _IPV4_PATCHED
-    if _IPV4_PATCHED:
+def _load_env_file() -> None:
+    env_path = Path(__file__).resolve().parents[1] / ".env"
+    if not env_path.exists():
         return
+    try:
+        from dotenv import load_dotenv
 
-    def _ipv4_first_getaddrinfo(*args: Any, **kwargs: Any) -> Any:
-        results = _ORIG_GETADDRINFO(*args, **kwargs)
-        ipv4 = [r for r in results if r and r[0] == socket.AF_INET]
-        return ipv4 if ipv4 else results
-
-    socket.getaddrinfo = _ipv4_first_getaddrinfo  # type: ignore[assignment]
-    _IPV4_PATCHED = True
-
-
-def _load_env_file(env_path: Path) -> None:
-    """Carrega variáveis KEY=VALUE de um arquivo .env sem sobrescrever variáveis já setadas."""
-    if not env_path.exists() or not env_path.is_file():
+        load_dotenv(env_path, override=False)
         return
+    except ImportError:
+        pass
+
     for raw_line in env_path.read_text(encoding="utf-8").splitlines():
         line = raw_line.strip()
-        if not line or line.startswith("#"):
+        if not line or line.startswith("#") or "=" not in line:
             continue
         if line.startswith("export "):
             line = line[len("export ") :].strip()
-        if "=" not in line:
-            continue
         key, val = line.split("=", 1)
         key = key.strip()
-        val = val.strip()
-        if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
-            val = val[1:-1]
+        val = val.strip().strip('"').strip("'")
         if key and key not in os.environ:
             os.environ[key] = val
 
 
-def _ensure_env_loaded() -> None:
-    repo_root = Path(__file__).resolve().parents[1]
-    candidate_paths = [
-        repo_root / ".env",
-        Path.cwd() / ".env",
-    ]
-    loaded = False
-    for path in candidate_paths:
-        if path.exists():
-            try:
-                from dotenv import load_dotenv  # type: ignore[import-not-found]
-
-                load_dotenv(dotenv_path=path, override=False)
-            except ImportError:
-                _load_env_file(path)
-            loaded = True
-    if not loaded:
-        try:
-            from dotenv import load_dotenv  # type: ignore[import-not-found]
-
-            load_dotenv(override=False)
-        except ImportError:
-            pass
-
-
 def _get_api_key() -> str:
-    _enable_ipv4_first()
-    _ensure_env_loaded()
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if not api_key:
-        raise ValueError(
-            "Chave da API Gemini não encontrada. Defina GEMINI_API_KEY ou GOOGLE_API_KEY no arquivo .env "
-            "ou nas variáveis de ambiente."
+    _load_env_file()
+    key = (
+        os.getenv("GEMINI_API_KEY")
+        or os.getenv("GOOGLE_API_KEY")
+        or ""
+    ).strip()
+    if not key:
+        raise RuntimeError(
+            "Chave da API Gemini não encontrada em GEMINI_API_KEY ou GOOGLE_API_KEY."
         )
-    return api_key.strip()
+    return key
 
 
-def _extract_text_from_rest_response(data: dict[str, Any]) -> str:
-    candidates = data.get("candidates") or []
-    if not candidates or not isinstance(candidates, list):
-        raise ValueError(f"Resposta da API Gemini sem candidatos: {json.dumps(data)[:400]}")
-    content = candidates[0].get("content") or {}
-    parts = content.get("parts") or []
-    texts: list[str] = []
-    for part in parts:
-        if isinstance(part, dict) and isinstance(part.get("text"), str):
-            texts.append(part["text"])
-    result = "\n".join(texts).strip()
-    if not result:
-        raise ValueError("Resposta da API Gemini veio vazia nas partes de conteúdo.")
-    return result
+def _strip_forbidden_word(text: str) -> str:
+    cleaned = text or ""
+    for word in FORBIDDEN_WORDS:
+        cleaned = re.sub(rf"\b{re.escape(word)}\b", "", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", cleaned).strip()
+
+
+def _format_transcript_for_prompt(segments: list[dict[str, Any]], max_chars: int = 18000) -> str:
+    lines: list[str] = []
+    total = 0
+    for seg in segments:
+        if not isinstance(seg, dict):
+            continue
+        start = float(seg.get("start", 0.0) or 0.0)
+        end = float(seg.get("end", start) or start)
+        text = _strip_forbidden_word(str(seg.get("text", "") or ""))
+        if not text:
+            continue
+        line = f"[{start:.1f}s - {end:.1f}s] {text}"
+        if total + len(line) + 1 > max_chars:
+            break
+        lines.append(line)
+        total += len(line) + 1
+    return "\n".join(lines)
+
+
+def _extract_json_payload(raw_text: str) -> Any:
+    text = (raw_text or "").strip()
+    fenced = re.search(r"```(?:json)?\s*(.*?)\s*```", text, flags=re.DOTALL | re.IGNORECASE)
+    if fenced:
+        text = fenced.group(1).strip()
+    return json.loads(text)
+
+
+def _is_hard_quota_429(body_snippet: str) -> bool:
+    lowered = (body_snippet or "").lower()
+    return any(
+        token in lowered
+        for token in (
+            "quota",
+            "resource_exhausted",
+            "per_day",
+            "daily",
+            "billing",
+            "generate_content_free_tier_requests",
+            "free_tier_requests",
+        )
+    )
 
 
 def _request_gemini_rest(
@@ -132,38 +130,25 @@ def _request_gemini_rest(
             "responseMimeType": "application/json",
         },
     }
-    raw_body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         url=url,
-        data=raw_body,
-        headers={
-            "Content-Type": "application/json; charset=utf-8",
-            "Accept": "application/json",
-        },
+        data=data,
+        headers={"Content-Type": "application/json"},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-        resp_bytes = resp.read()
-    parsed = json.loads(resp_bytes.decode("utf-8"))
-    if not isinstance(parsed, dict):
-        raise ValueError("Payload JSON da API Gemini inesperado.")
-    return _extract_text_from_rest_response(parsed)
-
-
-def _is_hard_quota_429(body_snippet: str) -> bool:
-    """Identifica se o HTTP 429 corresponde a cota esgotada (ex.: limite diário RPD), sem sentido repetir."""
-    lower = body_snippet.lower()
-    return any(
-        marker in lower
-        for marker in (
-            "exceeded your current quota",
-            "perday",
-            "per_day",
-            "daily",
-            "billing details",
-            "free_tier_requests",
-        )
-    )
+        raw_bytes = resp.read()
+    parsed = json.loads(raw_bytes.decode("utf-8", errors="replace"))
+    candidates = parsed.get("candidates") or []
+    if not candidates:
+        raise RuntimeError(f"Resposta da API Gemini sem candidatos em {clean_model}: {parsed}")
+    parts = ((candidates[0].get("content") or {}).get("parts")) or []
+    texts = [str(p.get("text", "")) for p in parts if isinstance(p, dict) and p.get("text")]
+    combined = "\n".join(texts).strip()
+    if not combined:
+        raise RuntimeError(f"Resposta da API Gemini vazia em {clean_model}.")
+    return combined
 
 
 def _generate_with_retry(
@@ -171,8 +156,8 @@ def _generate_with_retry(
     model_name: str,
     prompt: str,
     timeout_sec: int = 90,
-    max_attempts: int = 4,
-    base_delay_sec: float = 4.0,
+    max_attempts: int = 2,
+    base_delay_sec: float = 2.0,
 ) -> str:
     last_exc: Exception | None = None
     for attempt in range(1, max_attempts + 1):
@@ -192,27 +177,29 @@ def _generate_with_retry(
             )
             return text
         except urllib.error.HTTPError as exc:
-            last_exc = exc
-            code = exc.code
+            code = getattr(exc, "code", None)
             body_snippet = ""
             try:
-                body_snippet = exc.read().decode("utf-8", errors="replace")[:400]
+                raw_body = exc.read().decode("utf-8", errors="replace").strip()
+                body_snippet = raw_body[:600]
             except Exception:
                 pass
 
-            if code == 429 and _is_hard_quota_429(body_snippet):
+            if code == 429:
+                hard_flag = " (cota/plano)" if _is_hard_quota_429(body_snippet) else ""
                 raise RuntimeError(
-                    f"Cota diária/plano esgotada (HTTP 429) em {model_name}. "
-                    f"Aguarde a renovação da cota ou ajuste o plano antes de rodar novamente.\n"
+                    f"Cota/limite atingido (HTTP 429){hard_flag} em {model_name}. "
+                    f"Interrompendo retries para preservar a cota restante.\n"
                     f"Detalhe: {body_snippet or exc.reason}"
                 ) from exc
 
-            retryable = code in {408, 429, 500, 502, 503, 504}
+            retryable = code in {408, 500, 502, 503, 504}
             if not retryable or attempt == max_attempts:
                 raise RuntimeError(
                     f"HTTP {code} na API Gemini ({model_name}): {body_snippet or exc.reason}"
                 ) from exc
-            wait_s = min(base_delay_sec * (2 ** (attempt - 1)), 25.0)
+
+            wait_s = min(base_delay_sec * attempt, 6.0)
             print(
                 f"[Curadoria] Instabilidade HTTP {code} em {model_name} (tentativa {attempt}/{max_attempts}). "
                 f"Aguardando {wait_s:.1f}s...",
@@ -228,7 +215,7 @@ def _generate_with_retry(
             )
             if not retryable or attempt == max_attempts:
                 raise
-            wait_s = min(base_delay_sec * (2 ** (attempt - 1)), 25.0)
+            wait_s = min(base_delay_sec * attempt, 6.0)
             print(
                 f"[Curadoria] Falha de rede/timeout em {model_name} (tentativa {attempt}/{max_attempts}): {exc}. "
                 f"Aguardando {wait_s:.1f}s...",
@@ -236,112 +223,50 @@ def _generate_with_retry(
             )
             time.sleep(wait_s)
 
-    if last_exc:
-        raise last_exc
-    raise RuntimeError("Falha inesperada na requisição ao Gemini.")
-
-
-def _format_transcript_for_prompt(segments: list[dict[str, Any]], max_chars: int = 25000) -> str:
-    lines: list[str] = []
-    total_chars = 0
-    for seg in segments:
-        start = float(seg.get("start", 0.0))
-        end = float(seg.get("end", start))
-        text = str(seg.get("text", "")).strip()
-        if not text:
-            continue
-        line = f"[{start:.1f}s - {end:.1f}s] {text}"
-        if total_chars + len(line) + 1 > max_chars:
-            break
-        lines.append(line)
-        total_chars += len(line) + 1
-    return "\n".join(lines)
-
-
-def _strip_forbidden_word(text: str) -> str:
-    """Remove ocorrências indesejadas da palavra 'cortes' em metadados públicos."""
-    cleaned = re.sub(r"\bcortes?\b", "", text, flags=re.IGNORECASE)
-    cleaned = re.sub(r"\s{2,}", " ", cleaned)
-    cleaned = re.sub(r"\s+([.,!?;:])", r"\1", cleaned)
-    return cleaned.strip(" -|/")
-
-
-def _extract_json_array(raw_text: str) -> list[dict[str, Any]]:
-    text = raw_text.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
-        text = re.sub(r"\s*```$", "", text)
-
-    try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError:
-        match = re.search(r"\[[\s\S]*\]", text)
-        if not match:
-            raise ValueError(f"Resposta do Gemini não contém um JSON válido: {raw_text[:400]}")
-        parsed = json.loads(match.group(0))
-
-    if isinstance(parsed, dict):
-        for key in ("cuts", "segments", "items", "shorts", "data"):
-            if isinstance(parsed.get(key), list):
-                parsed = parsed[key]
-                break
-
-    if not isinstance(parsed, list):
-        raise ValueError("Estrutura JSON retornada pelo Gemini não é uma lista de segmentos.")
-
-    return [item for item in parsed if isinstance(item, dict)]
+    raise RuntimeError(f"Falha inesperada em {model_name}: {last_exc}")
 
 
 def _normalize_cuts(
-    raw_items: list[dict[str, Any]],
+    payload: Any,
     min_sec: int,
     max_sec: int,
     max_cuts: int,
-    max_end_sec: float | None = None,
+    media_duration: float | None = None,
 ) -> list[dict[str, Any]]:
+    items = payload.get("cuts") if isinstance(payload, dict) else payload
+    if not isinstance(items, list):
+        raise ValueError("Formato inesperado de cortes retornado pela curadoria.")
+
     normalized: list[dict[str, Any]] = []
-    for item in raw_items:
+    for item in items:
+        if not isinstance(item, dict):
+            continue
         try:
-            start = float(item.get("start", item.get("start_sec", item.get("inicio", 0.0))))
-            end = float(item.get("end", item.get("end_sec", item.get("fim", 0.0))))
+            start = float(item.get("start", 0.0))
+            end = float(item.get("end", 0.0))
         except (TypeError, ValueError):
             continue
 
-        start = max(0.0, start)
-        if max_end_sec is not None and max_end_sec > 0:
-            end = min(end, max_end_sec)
-
-        if end <= start:
-            continue
+        if media_duration is not None and media_duration > 0:
+            start = max(0.0, min(start, media_duration))
+            end = max(start, min(end, media_duration))
 
         duration = end - start
-        if duration < min_sec:
-            end = start + min_sec
-            if max_end_sec is not None and max_end_sec > 0:
-                end = min(end, max_end_sec)
-            duration = end - start
-
-        if duration > max_sec:
-            end = start + max_sec
-            duration = end - start
-
-        if duration < min_sec or duration > max_sec + 0.5:
+        if duration <= 0:
             continue
+        if duration < min_sec:
+            target_end = start + min_sec
+            if media_duration is None or target_end <= media_duration:
+                end = target_end
+        elif duration > max_sec:
+            end = start + max_sec
 
-        title = _strip_forbidden_word(
-            str(item.get("title") or item.get("titulo") or "Reflexão sobre IA e Humanidade")
-        )[:90]
-        hook = _strip_forbidden_word(str(item.get("hook") or item.get("gancho") or ""))[:120]
-        description = _strip_forbidden_word(
-            str(
-                item.get("description")
-                or item.get("descricao")
-                or "Análise sobre a interação entre inteligência artificial, ciência e adaptação humana — Radar Cognitivo (@radarcognitivo.evolution_lab)."
-            )
-        )
+        title = _strip_forbidden_word(str(item.get("title") or "Corte Radar Cognitivo"))[:100]
+        description = _strip_forbidden_word(str(item.get("description") or ""))
+        hook = _strip_forbidden_word(str(item.get("hook") or ""))
 
-        raw_tags = item.get("tags")
         tags: list[str] = []
+        raw_tags = item.get("tags")
         if isinstance(raw_tags, list):
             for t in raw_tags:
                 clean_t = _strip_forbidden_word(str(t))
@@ -361,17 +286,17 @@ def _normalize_cuts(
             {
                 "start": round(start, 2),
                 "end": round(end, 2),
-                "duration": round(end - start, 2),
                 "title": title,
                 "hook": hook,
                 "description": description,
-                "tags": tags[:12],
-                "reason": _strip_forbidden_word(str(item.get("reason") or "")),
+                "tags": tags[:15],
             }
         )
         if len(normalized) >= max_cuts:
             break
 
+    if not normalized:
+        raise ValueError("Nenhum corte válido foi produzido após normalização.")
     return normalized
 
 
@@ -381,7 +306,7 @@ def curate_cuts(
     min_sec: int = 25,
     max_sec: int = 60,
     max_cuts: int = 5,
-    model_name: str = "gemini-3.8-flash",
+    model_name: str = "gemini-3.1-flash-lite",
     topic_focus: str = DEFAULT_TOPIC_FOCUS,
     overwrite: bool = False,
     timeout_sec: int = 90,
@@ -399,40 +324,33 @@ def curate_cuts(
             return cached
 
     segments = transcript_data.get("segments") or []
-    if not isinstance(segments, list) or not segments:
-        raise ValueError("Transcrição não contém segmentos válidos para curadoria.")
-
-    max_end_sec = max(
+    media_duration_raw = transcript_data.get("duration")
+    media_duration = float(media_duration_raw) if media_duration_raw is not None else max(
         (float(s.get("end", 0.0)) for s in segments if isinstance(s, dict)),
         default=None,
     )
 
-    t0 = time.perf_counter()
     with track_step("Curadoria", f"modelo={model_name}, segmentos={len(segments)}"):
-        formatted_text = _format_transcript_for_prompt(segments, max_chars=25000)
+        formatted_text = _format_transcript_for_prompt(segments, max_chars=18000)
         print(f"[Curadoria] Tamanho do texto enviado: {len(formatted_text):,} caracteres.", flush=True)
 
         prompt = f"""Você é o curador editorial do canal **Radar Cognitivo** (@radarcognitivo.evolution_lab).
 Analise a transcrição timestampada abaixo e selecione até {max_cuts} trechos autossuficientes para vídeos curtos (formato vertical 9:16).
-
-Foco temático obrigatório:
-- Priorize fortemente: {topic_focus}.
-- Cada trecho deve ter duração entre {min_sec}s e {max_sec}s, com começo e fim coerentes (sem cortar frases no meio).
-- Nunca use a palavra "cortes" (nem no singular nem no plural) em title, hook, description ou tags.
-- Escreva em português natural, claro e instigante.
-
-Retorne EXCLUSIVAMENTE um JSON array com objetos no formato:
-[
-  {{
-    "start": 120.5,
-    "end": 168.0,
-    "title": "Título curto e direto (até 80 caracteres)",
-    "hook": "Frase de abertura de alto impacto",
-    "description": "Resumo breve conectando o trecho ao tema central",
-    "tags": ["inteligencia artificial", "humanidade", "neurociencia"],
-    "reason": "Por que este trecho é relevante"
-  }}
-]
+Foco temático: {topic_focus}.
+Cada trecho deve ter entre {min_sec}s e {max_sec}s e começar e terminar em ideias completas.
+Responda estritamente em JSON válido no formato:
+{{
+  "cuts": [
+    {{
+      "start": 0.0,
+      "end": 45.0,
+      "title": "Título direto e analítico",
+      "hook": "Frase de abertura do trecho",
+      "description": "Resumo objetivo do trecho para o canal Radar Cognitivo",
+      "tags": ["neurociencia", "inteligencia artificial", "tecnologia", "humanidade", "radar cognitivo"]
+    }}
+  ]
+}}
 
 Transcrição:
 {formatted_text}
@@ -448,27 +366,24 @@ Transcrição:
             model_name=model_name,
             prompt=prompt,
             timeout_sec=timeout_sec,
-            max_attempts=4,
-            base_delay_sec=4.0,
+            max_attempts=2,
+            base_delay_sec=2.0,
         )
 
-        raw_items = _extract_json_array(raw_output)
+        payload = _extract_json_payload(raw_output)
         cuts = _normalize_cuts(
-            raw_items=raw_items,
+            payload=payload,
             min_sec=min_sec,
             max_sec=max_sec,
             max_cuts=max_cuts,
-            max_end_sec=max_end_sec,
+            media_duration=media_duration,
         )
-
-        if not cuts:
-            raise ValueError("Nenhum trecho válido dentro da janela de duração foi retornado pela curadoria.")
-
-        cache_path.write_text(json.dumps(cuts, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    print(
-        f"[Curadoria] {len(cuts)} trechos salvos em {cache_path} "
-        f"({format_duration(time.perf_counter() - t0)}) | {get_resource_snapshot()}",
-        flush=True,
-    )
-    return cuts
+        cache_path.write_text(
+            json.dumps(cuts, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        print(
+            f"[Curadoria] Concluída ({len(cuts)} corte(s)) e salva em {cache_path}.",
+            flush=True,
+        )
+        return cuts

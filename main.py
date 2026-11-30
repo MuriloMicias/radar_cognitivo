@@ -27,21 +27,40 @@ def _find_latest_transcript(temp_dir: Path) -> Path | None:
     return files[-1] if files else None
 
 
-def _resolve_transcript_path(tx_result: Any) -> Path:
+def _resolve_transcript_path(tx_result) -> Path:
+    if isinstance(tx_result, (str, Path)):
+        return Path(tx_result)
+
     if isinstance(tx_result, dict):
-        for key in ("transcript_path", "output_path", "file_path", "path", "json_path"):
+        for key in ("transcript_path", "output_path", "path", "file_path", "json_path"):
             val = tx_result.get(key)
             if val:
                 return Path(val)
-        raise KeyError(
-            f"Chave de caminho não encontrada no retorno de transcribe_media: {list(tx_result.keys())}"
-        )
-    return Path(tx_result)
+
+        source_file = tx_result.get("source_file")
+        if source_file:
+            src = Path(source_file)
+            candidate = src.parent / f"{src.stem}_transcript.json"
+            if candidate.exists():
+                return candidate
+            temp_candidate = Path("temp") / f"{src.stem}_transcript.json"
+            if temp_candidate.exists():
+                return temp_candidate
+
+    raise KeyError(
+        f"Chave de caminho não encontrada no retorno de transcribe_media: "
+        f"{list(tx_result.keys()) if isinstance(tx_result, dict) else type(tx_result).__name__}"
+    )
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Radar Cognitivo — Pipeline de produção de Shorts (9:16) sobre IA e humanidade."
+    )
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Abre o menu interativo por etapas no terminal",
     )
     parser.add_argument("--url", type=str, default=None, help="URL específica do episódio de origem")
     parser.add_argument(
@@ -65,7 +84,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--min-sec", type=int, default=25, help="Duração mínima de cada Short (s)")
     parser.add_argument("--max-sec", type=int, default=60, help="Duração máxima de cada Short (s)")
     parser.add_argument("--max-cuts", type=int, default=5, help="Número máximo de vídeos por episódio")
-    parser.add_argument("--model", type=str, default="gemini-3.8-flash", help="Modelo Gemini para curadoria")
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="gemini-3.1-flash-lite",
+        help="Modelo Gemini para curadoria",
+    )
     parser.add_argument(
         "--topic-focus",
         type=str,
@@ -90,7 +114,7 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default="private",
         choices=["public", "unlisted", "private"],
-        help="Status de privacidade inicial no YouTube (padrão: unlisted)",
+        help="Status de privacidade inicial no YouTube (padrão: private)",
     )
     parser.add_argument(
         "--schedule-hours",
@@ -120,6 +144,17 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+
+    if args.interactive:
+        from src.cli_menu import run_interactive_menu
+
+        run_interactive_menu(
+            temp_dir=args.temp_dir,
+            output_dir=args.output_dir,
+            default_model=args.model,
+        )
+        return
+
     pipeline_t0 = time.perf_counter()
 
     args.temp_dir.mkdir(parents=True, exist_ok=True)
@@ -177,7 +212,8 @@ def main() -> None:
             transcript_path = _resolve_transcript_path(tx_result)
 
         transcript_data = _load_json(transcript_path)
-        stem = Path(transcript_data["source_file"]).stem
+        raw_source = transcript_data.get("source_file") or transcript_path.stem.removesuffix("_transcript")
+        stem = Path(str(raw_source)).stem
 
         # 2. Curadoria focada em IA e humanidade
         cuts = curate_cuts(
